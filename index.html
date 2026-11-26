@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>London Vantage — a computed catalogue of London’s overlooked viewpoints</title>
+<meta name="description" content="Scans London’s terrain and greenery to find unofficial viewpoints: hidden summits, long sightlines, unusual angles on landmarks and green oases.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<style>
+:root{
+  --bg:#0c101b;--panel:#121828;--panel2:#182036;--panel3:#1f2944;--line:#263150;
+  --text:#ece8e1;--muted:#99a2b9;--faint:#6b7591;
+  --amber:#f8b545;--rose:#ea6c6c;--violet:#7d78e8;--sky:#6cc3f0;--green:#5fd39a;--warn:#f1c453;--bad:#ef6f6c;
+  --display:'Fraunces',Georgia,serif;--sans:'Inter',system-ui,-apple-system,Segoe UI,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.45 var(--sans);-webkit-font-smoothing:antialiased;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+a{color:var(--amber)}
+.topbar{height:58px;display:flex;align-items:center;gap:14px;padding:0 18px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#121a2e,#0f1524);position:relative}
+.topbar::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:linear-gradient(90deg,var(--violet),var(--green) 50%,var(--amber));opacity:.8}
+.brand{font-family:var(--display);font-size:22px;font-weight:650;white-space:nowrap}
+.brand span{color:var(--amber)}
+.tagline{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp{flex:1}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:7px 13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;text-decoration:none;color:var(--text)}
+.btn:hover{background:var(--panel3);border-color:#34406a}
+.btn.small{padding:4px 10px;font-size:12.5px}
+.btn.primary{background:var(--amber);border-color:var(--amber);color:#1b1407;font-weight:600}
+.btn[disabled]{opacity:.5;cursor:default}
+.layout{display:grid;grid-template-columns:410px 1fr;height:calc(100% - 58px)}
+#map{height:100%;background:#0b0f19}
+.side{position:relative;border-right:1px solid var(--line);background:var(--panel);overflow:hidden}
+.view{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#2b3658 transparent}
+.view.hidden{display:none}
+.sec{padding:14px 16px;border-bottom:1px solid var(--line)}
+.sec h3{margin:0 0 9px;font:600 11px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.presets{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.preset{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 3px 7px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;line-height:1.15;color:var(--muted);text-align:center}
+.preset svg{width:22px;height:22px}
+.preset:hover{color:var(--text)}
+.preset[aria-pressed="true"]{background:linear-gradient(180deg,#26253f,#1d1c31);border-color:var(--amber);color:var(--text)}
+.preset[aria-pressed="true"] svg{color:var(--amber)}
+.hint{font-size:12.5px;color:var(--muted);margin:10px 0 0}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+input[type=date]{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:5px 11px;color-scheme:dark}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.seg button{background:transparent;border:0;padding:5px 11px;font-size:12.5px;color:var(--muted);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--panel3);color:var(--text)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:transparent;border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:12.5px;cursor:pointer;color:var(--muted)}
+.chip[aria-pressed="true"]{border-color:var(--sky);color:var(--text);background:rgba(108,195,240,.1)}
+details.tune summary{cursor:pointer;color:var(--muted);font-size:12.5px;list-style:none;display:flex;gap:6px;margin-top:12px}
+details.tune summary::-webkit-details-marker{display:none}
+details.tune summary::before{content:"▸";transition:transform .15s}
+details.tune[open] summary::before{transform:rotate(90deg)}
+.wgrid{display:grid;grid-template-columns:140px 1fr 22px;gap:6px 10px;align-items:center;margin-top:10px;font-size:12.5px}
+.wgrid output{color:var(--amber);text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--amber)}
+.progress{padding:22px 16px}
+.pbar{height:6px;border-radius:99px;background:var(--panel3);overflow:hidden;margin:10px 0 8px}
+.pbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--green),var(--amber));transition:width .2s}
+.listhead{display:flex;align-items:baseline;justify-content:space-between;padding:12px 16px 4px}
+.listhead h3{margin:0;font:600 11px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.count{font-size:12px;color:var(--faint)}
+.cards{list-style:none;margin:0;padding:4px 10px 18px}
+.card{width:100%;text-align:left;background:transparent;border:1px solid transparent;border-radius:12px;padding:10px;display:grid;grid-template-columns:30px 1fr 46px;gap:10px;align-items:center;cursor:pointer}
+.card:hover,.card.active{background:var(--panel2);border-color:var(--line)}
+.rank{font-family:var(--display);font-size:20px;color:var(--faint);text-align:center}
+.nm{font-weight:600;font-size:14px;line-height:1.25}
+.sub{font-size:12px;color:var(--muted);margin-top:1px}
+.stats{font-size:12px;color:var(--faint);margin-top:3px}
+.stats b{color:var(--muted);font-weight:500}
+.pills{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}
+.pill{font-size:10.5px;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.pill.g{border-color:rgba(95,211,154,.45);color:var(--green)}
+.pill.a{border-color:rgba(248,181,69,.45);color:var(--amber)}
+.pill.v{border-color:rgba(125,120,232,.55);color:#b0acf7}
+.pill.s{border-color:rgba(108,195,240,.45);color:var(--sky)}
+.score{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:650 15px/1 var(--display);color:#160f05;box-shadow:inset 0 0 0 2px rgba(255,255,255,.15)}
+.dhead{padding:14px 16px 12px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,var(--panel2),var(--panel))}
+.back{background:none;border:none;color:var(--muted);cursor:pointer;padding:0;margin-bottom:8px;font-size:13px}
+.back:hover{color:var(--text)}
+.dtitle{display:flex;gap:12px;align-items:flex-start}
+.dtitle h2{font:650 22px/1.15 var(--display);margin:0}
+.dtitle .score{width:54px;height:54px;font-size:19px;flex:none}
+.facts{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px}
+.fact{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:7px 9px}
+.fact .k{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.fact .v{font:600 16px/1.25 var(--display)}
+.fact .v small{font:400 11.5px var(--sans);color:var(--faint)}
+.bars{display:grid;grid-template-columns:150px 1fr 26px;gap:5px 10px;align-items:center;font-size:12.5px}
+.bar{height:7px;border-radius:99px;background:var(--panel3);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--violet),var(--green),var(--amber))}
+.bars .w{color:var(--faint);font-size:11px;text-align:right}
+.note{margin-top:10px;padding:8px 10px;border-radius:10px;background:rgba(108,195,240,.07);border:1px solid rgba(108,195,240,.28);font-size:12.5px;color:#bfe3f6}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px}
+.kv dt{color:var(--muted)} .kv dd{margin:0}
+.lmlist{list-style:none;padding:0;margin:0}
+.lmlist li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;font-size:13px;padding:6px 4px;border-bottom:1px dashed #222b45;cursor:pointer;border-radius:6px}
+.lmlist li:hover,.lmlist li.on{background:var(--panel2)}
+.lmlist .meta{color:var(--faint);font-size:12px;text-align:right}
+.lmlist .rar{grid-column:1/-1;font-size:11.5px;color:var(--muted)}
+.lmlist .rar.hi{color:var(--amber)}
+svg.radar,svg.prof{display:block;width:100%;height:auto}
+.months{display:grid;grid-template-columns:62px repeat(12,1fr);gap:3px;font-size:11px;align-items:center;margin-top:8px}
+.months .lbl{color:var(--muted)} .months .mh{color:var(--faint);text-align:center;font-size:10px}
+.mc{height:16px;border-radius:4px}
+.mc.cur{outline:1.5px solid var(--text);outline-offset:1px}
+.links{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.small{font-size:12px} .muted{color:var(--muted)} .faint{color:var(--faint)}
+.spinner{display:inline-block;width:11px;height:11px;border:2px solid var(--line);border-top-color:var(--amber);border-radius:50%;animation:spin .8s linear infinite;vertical-align:-1px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.leaflet-container{font:13px var(--sans)}
+.leaflet-control-attribution{background:rgba(12,16,27,.75)!important;color:var(--faint)!important}
+.leaflet-control-attribution a{color:var(--muted)!important}
+.leaflet-bar a{background:var(--panel2)!important;color:var(--text)!important;border-color:var(--line)!important}
+.leaflet-control-layers{background:var(--panel2)!important;color:var(--text)!important;border:1px solid var(--line)!important;border-radius:10px!important}
+.pin{width:100%;height:100%;border-radius:50%;background:var(--c);border:2px solid rgba(12,16,27,.85);box-shadow:0 0 0 1px rgba(255,255,255,.25),0 2px 8px rgba(0,0,0,.5);display:grid;place-items:center;font:650 11px/1 var(--display);color:#160f05}
+.pin.sel{box-shadow:0 0 0 3px var(--text),0 2px 12px rgba(0,0,0,.6);transform:scale(1.3)}
+.lm-pin{width:10px;height:10px;transform:rotate(45deg);background:#d9e2ff;border:1.5px solid #0c101b}
+.lm-pin.on{background:var(--amber)}
+.kn-pin{width:7px;height:7px;border-radius:50%;background:#7f88a3;border:1px solid #0c101b;opacity:.8}
+.leaflet-tooltip.tt{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.4);font-size:12px;padding:4px 8px}
+.leaflet-tooltip.tt::before,.leaflet-tooltip.lmlab::before{display:none}
+.leaflet-tooltip.lmlab{background:rgba(12,16,27,.78);border:none;color:#ffe3ae;box-shadow:none;font-size:11px;padding:1px 5px}
+.maplegend{background:rgba(18,24,40,.92);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:11.5px;color:var(--muted);line-height:1.6}
+.maplegend i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:3px;margin-right:6px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:9px 14px;border-radius:999px;font-size:13px;z-index:2000;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.show{opacity:1}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;max-width:700px;width:calc(100% - 28px);padding:0}
+dialog::backdrop{background:rgba(5,8,15,.7)}
+dialog .dbody{padding:20px 22px;max-height:78vh;overflow:auto}
+dialog h2{font:650 22px var(--display);margin:0 0 8px}
+dialog h4{margin:16px 0 6px;font-size:13px;color:var(--amber)}
+dialog p,dialog li{font-size:13.5px;color:#d5d1c9}
+dialog ul{padding-left:18px;margin:6px 0}
+dialog .dfoot{padding:12px 22px;border-top:1px solid var(--line);text-align:right}
+code{background:var(--panel2);padding:0 4px;border-radius:4px;font-size:12px}
+@media (max-width:820px){
+  body{overflow:auto}
+  .tagline{display:none}
+  .layout{display:flex;flex-direction:column;height:auto}
+  #map{height:46vh;min-height:300px}
+  .side{border-right:none;overflow:visible}
+  .view{position:static;overflow:visible}
+  .maplegend{display:none}
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">London <span>Vantage</span></div>
+  <div class="tagline">Overlooked viewpoints, found from terrain and satellite data rather than reputation</div>
+  <div class="sp"></div>
+  <button class="btn small" id="aboutBtn" type="button">How it works</button>
+</header>
+<main class="layout">
+  <aside class="side">
+    <div class="view" id="listView">
+      <section class="sec">
+        <h3>What makes a place worth finding?</h3>
+        <div class="presets" role="group" aria-label="Preset">
+          <button class="preset" data-p="hidden" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M2 20 9 8l4 6 3-4 6 10z"/><circle cx="9" cy="5" r="1.4"/></svg>Hidden summits</button>
+          <button class="preset" data-p="longview" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="5" cy="17" r="2"/><path d="M7 16 21 6M7 17.5 21 14M7 15l9-11"/></svg>Long views</button>
+          <button class="preset" data-p="angles" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 3v18M10 21h4M9 8h6l-1 5h-4z"/><path d="M3 18a9 9 0 0 1 3-7" stroke-dasharray="2 2"/></svg>Unusual angles</button>
+          <button class="preset" data-p="oasis" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 21v-7M12 14c-4 0-6-3-6-6 3 0 6 2 6 6zM12 12c0-4 3-7 7-7 0 4-3 7-7 7z"/><path d="M3 21h18"/></svg>Green oases</button>
+          <button class="preset" data-p="sun" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 18h18M6 14a6 6 0 0 1 12 0M12 4v3M4.9 7.9l1.6 1.6M19.1 7.9l-1.6 1.6"/></svg>Sun on the horizon</button>
+        </div>
+        <p class="hint" id="presetHint"></p>
+        <div class="row">
+          <input type="date" id="dateIn" aria-label="Date">
+          <div class="seg" role="group" aria-label="Sun event"><button type="button" data-ev="sunset" aria-pressed="true">Sunset</button><button type="button" data-ev="sunrise" aria-pressed="false">Sunrise</button></div>
+        </div>
+        <div class="row chips" role="group" aria-label="Filters">
+          <button class="chip" data-f="urban" aria-pressed="true" type="button" title="Leave out countryside on London’s edge">Inside the city</button>
+          <button class="chip" data-f="unknown" aria-pressed="true" type="button" title="Leave out spots within 300 m of any mapped or famous viewpoint">Not already a viewpoint</button>
+          <button class="chip" data-f="landmark" aria-pressed="false" type="button">Sees a landmark</button>
+          <button class="chip" data-f="station" aria-pressed="false" type="button">Within 1 km of a station</button>
+        </div>
+        <details class="tune">
+          <summary>Fine-tune the maths</summary>
+          <div class="wgrid" id="wgrid"></div>
+          <div class="wgrid" style="margin-top:14px">
+            <label for="clutter" title="Height of the buildings and trees assumed to stand on the bare terrain">Rooftops &amp; trees</label><input type="range" id="clutter" min="0" max="16" step="1" value="9"><output id="clutterO">9 m</output>
+          </div>
+          <div class="row"><button class="btn small" id="rescan" type="button" disabled>Re-scan with this height</button></div>
+        </details>
+      </section>
+      <div id="progress" class="progress">
+        <div class="small muted" id="pText">Downloading terrain and satellite tiles for Greater London…</div>
+        <div class="pbar"><i id="pBar"></i></div>
+        <div class="small faint">This takes about 5–15 seconds (around 10 MB of open data), and the analysis runs in your browser.</div>
+      </div>
+      <div id="results" hidden>
+        <div class="listhead"><h3>The catalogue</h3><span class="count" id="count"></span></div>
+        <p class="small faint" style="margin:0 16px 4px">Tip: click anywhere on the map to measure that exact spot.</p>
+        <ol class="cards" id="cards"></ol>
+      </div>
+    </div>
+    <div class="view hidden" id="detailView" aria-live="polite"></div>
+  </aside>
+  <div id="map" role="region" aria-label="Map"></div>
+</main>
+
+<dialog id="about"><div class="dbody">
+  <h2>How London Vantage works</h2>
+  <p>Nobody has curated this list. The page downloads a bare-earth terrain model and a cloud-free satellite mosaic of Greater London, then scores spots on maths alone. It does not use reputation, booking pages or tourist lists. Places that are already well known count against a spot.</p>
+  <h4>Finding candidates</h4>
+  <ul>
+    <li><b>Outlook scan</b>: about 120,000 points on a 143 m grid. Each one looks out in 16 directions to 3.6 km and asks whether the ground falls away below the assumed rooftop height.</li>
+    <li><b>Landmark angles</b>: for each landmark, the page searches the surrounding streets for places that can see it from an angle and distance that no known viewpoint uses.</li>
+    <li><b>Green oases</b>: spots that are much greener than the 1.25 km around them.</li>
+  </ul>
+  <h4>Scoring</h4>
+  <ul>
+    <li><b>Height above surroundings</b>: the spot’s height minus the average ground height within 250 m, 1 km and 2.5 km. Engineers call this the topographic position index.</li>
+    <li><b>View reach</b>: a full 144-direction viewshed to 15 km over terrain, with buildings and trees assumed on top, allowing for Earth curvature and refraction. The first 60 m in front of you are assumed open (you are standing on a street, path or slope), and rooftops reach their full height by 200 m. It measures the visible area and the share of directions where you can see further than 2 km.</li>
+    <li><b>Landmarks in sight</b> and <b>Unusual angle</b>: a sight-line check to each landmark. The angle score is how far your bearing and distance to the landmark are from every known viewpoint that can also see it.</li>
+    <li><b>Green oasis</b>: greenness within 150 m multiplied by how grey the surrounding 1.25 km is, using an excess-green index from Sentinel-2 imagery. A park in dense streets scores higher than a field in the green belt.</li>
+    <li><b>Off the beaten track</b>: distance from the nearest viewpoint mapped in OpenStreetMap or from London’s famous viewpoints.</li>
+    <li><b>Sun on the horizon</b>: how far you can see towards the sunset or sunrise on your date.</li>
+    <li><b>Near a station</b>: distance to the nearest station in OpenStreetMap.</li>
+  </ul>
+  <h4>Open data</h4>
+  <ul>
+    <li>Terrain: Mapzen Terrain Tiles on AWS Open Data. This is a bare-earth model (no buildings) merged from public sources such as SRTM and national LIDAR, read at about 24 m resolution.</li>
+    <li>Greenness: Sentinel-2 cloudless 2020, s2maps.eu by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2020, CC BY-NC-SA 4.0). Esri World Imagery is used if EOX is unavailable.</li>
+    <li>Place names, stations and known viewpoints: © OpenStreetMap contributors (ODbL), via Overpass and Nominatim.</li>
+    <li>Sun positions are computed in the page using the formulas published in SunCalc (BSD-2).</li>
+  </ul>
+  <h4>Limits</h4>
+  <ul>
+    <li>Buildings are modelled as a uniform height, which you can change under “Fine-tune the maths”, so a single tall block next to you won’t be picked up. Always check a spot with the Street View link before you trek there.</li>
+    <li>When you open a result, it is moved to the nearest public street, path or park. Everything else is measured on a 24 m grid.</li>
+  </ul>
+</div><div class="dfoot"><button class="btn primary" type="button" onclick="this.closest('dialog').close()">Close</button></div></dialog>
+<div class="toast" id="toast"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+'use strict';
+/* ======================================================================
+   ENGINE — terrain + greenery analysis for Greater London
+   Data: Mapzen/AWS Terrain Tiles (terrarium, bare-earth DTM),
+         EOX Sentinel-2 cloudless 2020 (greenness), fallback Esri imagery.
+   Everything runs in the browser on a Web-Mercator grid at zoom 12 (~24 m).
+   ====================================================================== */
+const Engine=(()=>{
+const Z=12,TX0=2042,TX1=2051,TY0=1358,TY1=1366,TS=256;
+const W=(TX1-TX0+1)*TS,H=(TY1-TY0+1)*TS,NPX=TS*2**Z;
+const W2=W>>1,H2=H>>1;
+const RAD=Math.PI/180,RE=6371000,KREF=7/6;
+const LONDON={s:51.29,n:51.69,w:-0.50,e:0.32};
+const URL_TERR=(x,y)=>`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${Z}/${x}/${y}.png`;
+const URL_IMG=(x,y)=>`https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/${Z}/${y}/${x}.jpg`;
+const URL_IMG2=(x,y)=>`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${Z}/${y}/${x}`;
+const R250=5,R1K=21,R2500=53,RG=3,RGN=26; // half-res box radii (~47.6 m cells)
+
+let E=null,T=null,G=null,IE=null,IN=null,IG=null,ready=false;
+const opts={clutterUrban:9,clutterGreen:3,eye:1.7};
+
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const tick=()=>new Promise(r=>setTimeout(r,0));
+const clamp=(x,a=0,b=1)=>x<a?a:x>b?b:x;
+function px2ll(x,y){const gx=x+TX0*TS,gy=y+TY0*TS;return{lon:gx/NPX*360-180,lat:Math.atan(Math.sinh(Math.PI*(1-2*gy/NPX)))/RAD};}
+function ll2px(lat,lon){const lr=lat*RAD;return{x:(lon+180)/360*NPX-TX0*TS,y:(1-Math.log(Math.tan(lr)+1/Math.cos(lr))/Math.PI)/2*NPX-TY0*TS};}
+const mpp=lat=>2*Math.PI*6378137*Math.cos(lat*RAD)/NPX;
+const drop=d=>d*d/(2*RE*KREF);
+// near field: assume your immediate foreground (street, brow, park edge) is open; rooftops reach full height by 200 m
+const fNear=d=>d<60?0:d<200?(d-60)/140:1;
+
+async function tileData(url){
+  let err;
+  for(let a=0;a<3;a++){
+    try{
+      const r=await fetch(url,{mode:'cors'}); if(!r.ok) throw new Error('HTTP '+r.status);
+      const bmp=await createImageBitmap(await r.blob());
+      const c=typeof OffscreenCanvas!=='undefined'?new OffscreenCanvas(TS,TS):Object.assign(document.createElement('canvas'),{width:TS,height:TS});
+      const g=c.getContext('2d',{willReadFrequently:true}); g.drawImage(bmp,0,0,TS,TS);
+      return g.getImageData(0,0,TS,TS).data;
+    }catch(e){err=e;await sleep(500*(a+1));}
+  }
+  throw err;
+}
+async function pool(tasks,n){let i=0;const run=async()=>{while(i<tasks.length){const t=tasks[i++];await t();}};await Promise.all(Array.from({length:n},run));}
+
+async function load(progress=()=>{}){
+  E=new Float32Array(W*H).fill(NaN); G=new Uint8Array(W*H);
+  const tasks=[]; let done=0,failed=0; const total=(TX1-TX0+1)*(TY1-TY0+1)*2;
+  for(let ty=TY0;ty<=TY1;ty++)for(let tx=TX0;tx<=TX1;tx++){
+    const ox=(tx-TX0)*TS, oy=(ty-TY0)*TS;
+    tasks.push(async()=>{
+      try{const d=await tileData(URL_TERR(tx,ty));
+        for(let y=0;y<TS;y++)for(let x=0;x<TS;x++){const i=(y*TS+x)*4;E[(oy+y)*W+ox+x]=d[i]*256+d[i+1]+d[i+2]/256-32768;}
+      }catch(e){failed++;}
+      progress(++done/total,'terrain');
+    });
+    tasks.push(async()=>{
+      let d; try{d=await tileData(URL_IMG(tx,ty));}catch(e){try{d=await tileData(URL_IMG2(tx,ty));}catch(e2){failed++;}}
+      if(d) for(let y=0;y<TS;y++)for(let x=0;x<TS;x++){const i=(y*TS+x)*4,R=d[i],Gc=d[i+1],B=d[i+2],s=R+Gc+B;
+        const exg=s>12?(2*Gc-R-B)/s:0; G[(oy+y)*W+ox+x]=Math.round(clamp((exg-0.12)/0.28)*255);}
+      progress(++done/total,'imagery');
+    });
+  }
+  await pool(tasks,8);
+  await prepare();
+  return{failed,total};
+}
+async function prepare(){
+  // half-res elevation + greenness, then integral images for O(1) box means
+  const E2=new Float32Array(W2*H2),G2=new Float32Array(W2*H2),V2=new Float32Array(W2*H2);
+  for(let y=0;y<H2;y++)for(let x=0;x<W2;x++){
+    let s=0,g=0,n=0;
+    for(let dy=0;dy<2;dy++)for(let dx=0;dx<2;dx++){const i=(2*y+dy)*W+2*x+dx,v=E[i];if(v===v){s+=v;g+=G[i];n++;}}
+    const j=y*W2+x; if(n){E2[j]=s/n;G2[j]=g/n/255;V2[j]=1;}
+  }
+  await tick();
+  IE=integral(E2);IG=integral(G2);IN=integral(V2);
+  setClutter(opts.clutterUrban,opts.clutterGreen);
+  ready=true;
+}
+function integral(src){
+  const I=new Float64Array((W2+1)*(H2+1)),S=W2+1;
+  for(let y=0;y<H2;y++){let row=0;for(let x=0;x<W2;x++){row+=src[y*W2+x];I[(y+1)*S+x+1]=I[y*S+x+1]+row;}}
+  return I;
+}
+function rect(I,x0,y0,x1,y1){const S=W2+1;return I[(y1+1)*S+x1+1]-I[y0*S+x1+1]-I[(y1+1)*S+x0]+I[y0*S+x0];}
+function boxMean(I,hx,hy,r){
+  const x0=Math.max(0,hx-r),x1=Math.min(W2-1,hx+r),y0=Math.max(0,hy-r),y1=Math.min(H2-1,hy+r);
+  const n=rect(IN,x0,y0,x1,y1); return n>0?rect(I,x0,y0,x1,y1)/n:NaN;
+}
+function setClutter(cu,cg){
+  opts.clutterUrban=cu;opts.clutterGreen=cg;
+  if(!T)T=new Float32Array(W*H);
+  for(let i=0;i<W*H;i++){const e=E[i],g=G[i]/255;T[i]=e<2.5?e:e+cu*(1-g)+cg*g;}
+}
+function cellStats(x,y){
+  const hx=x>>1,hy=y>>1,c=boxMean(IE,hx,hy,1);
+  return{tpi250:c-boxMean(IE,hx,hy,R250),tpi1k:c-boxMean(IE,hx,hy,R1K),tpi2500:c-boxMean(IE,hx,hy,R2500),
+    gl:boxMean(IG,hx,hy,RG),gn:boxMean(IG,hx,hy,RGN)};
+}
+const inLondon=ll=>ll.lat>LONDON.s&&ll.lat<LONDON.n&&ll.lon>LONDON.w&&ll.lon<LONDON.e;
+
+/* ---- stage 1: coarse outlook scan over a ~143 m lattice ---- */
+async function scan(progress=()=>{}){
+  const STEP=6,ND=16,DM=[150,300,500,800,1200,1800,2600,3600];
+  const sn=[],cs=[];for(let j=0;j<ND;j++){sn.push(Math.sin(j*2*Math.PI/ND));cs.push(Math.cos(j*2*Math.PI/ND));}
+  const pts=[],down=new Float32Array(ND);
+  for(let y=STEP;y<H-STEP;y+=STEP){
+    if(y%(STEP*20)===0){progress(y/H,'scan');await tick();}
+    for(let x=STEP;x<W-STEP;x+=STEP){
+      const e=E[y*W+x]; if(!(e>-30)||e<2.5) continue;
+      const ll=px2ll(x+.5,y+.5); if(!inLondon(ll)) continue;
+      const m=mpp(ll.lat),eye=e+opts.eye; let sum=0;
+      for(let j=0;j<ND;j++){
+        let maxA=-1;
+        for(let k=0;k<DM.length;k++){const d=DM[k],p=d/m,xi=(x+sn[j]*p+.5)|0,yi=(y-cs[j]*p+.5)|0;
+          if(xi<0||yi<0||xi>=W||yi>=H)break;const ii=yi*W+xi,e0=E[ii];if(e0!==e0)break;const t=e0+(T[ii]-e0)*fNear(d);const a=(t-drop(d)-eye)/d;if(a>maxA)maxA=a;}
+        const dn=clamp(-maxA/0.015);down[j]=dn;sum+=dn;
+      }
+      let best=0;for(let j=0;j<ND;j++){const v=(down[(j+ND-1)%ND]+down[j]+down[(j+1)%ND])/3;if(v>best)best=v;}
+      const st=cellStats(x,y);
+      const s1=.45*best+.25*sum/ND+.3*clamp(st.tpi1k/25);
+      pts.push({x,y,s1,gl:st.gl,gn:st.gn});
+    }
+  }
+  const m0=mpp(51.5);
+  const hill=nms(pts.slice().sort((a,b)=>b.s1-a.s1),300/m0,700);
+  const oas=nms(pts.filter(p=>p.gl>=.5&&p.gn<=.38).sort((a,b)=>(b.gl-b.gn)-(a.gl-a.gn)),500/m0,160);
+  const pool=hill.slice();
+  for(const o of oas) if(!pool.some(p=>Math.hypot(p.x-o.x,p.y-o.y)<100/m0)) pool.push(o);
+  return pool;
+}
+/* ---- stage 1b: places that see a landmark from an angle no known viewpoint uses ----
+   knownByLm: {lmId:[{fromB,d}]} bearings (landmark→known viewpoint) and distances */
+async function landmarkScan(landmarks,knownByLm,progress=()=>{}){
+  const STEP=6,out=[];
+  for(let li=0;li<landmarks.length;li++){
+    const lm=landmarks[li],p=ll2px(lm.lat,lm.lon); if(p.x<0||p.y<0||p.x>=W||p.y>=H) continue;
+    const m=mpp(lm.lat),rmin=500/m,rmax=(lm.h>150?7000:4500)/m,known=knownByLm[lm.id]||[],found=[];
+    const x0=Math.max(STEP,Math.floor((p.x-rmax)/STEP)*STEP),x1=Math.min(W-STEP,p.x+rmax),y0=Math.max(STEP,Math.floor((p.y-rmax)/STEP)*STEP),y1=Math.min(H-STEP,p.y+rmax);
+    for(let y=y0;y<y1;y+=STEP)for(let x=x0;x<x1;x+=STEP){
+      const dpx=Math.hypot(x-p.x,y-p.y); if(dpx<rmin||dpx>rmax) continue;
+      const e=E[y*W+x]; if(!(e>2.5)) continue;
+      const ll=px2ll(x+.5,y+.5); if(!inLondon(ll)) continue;
+      const D=dpx*m,fromB=(Math.atan2(x-p.x,-(y-p.y))/RAD+360)%360;
+      let minEff=90; for(const k of known){const da=Math.abs(((fromB-k.fromB)%360+540)%360-180),eff=Math.hypot(da,25*Math.abs(Math.log2(D/k.d)));if(eff<minEff)minEff=eff;}
+      if(minEff<18) continue;
+      const s=sightTo(x,y,e+opts.eye,m,lm.lat,lm.lon),r=s.test((s.base??lm.g)+lm.h*.85);
+      if(r.ok) found.push({x,y,s1:clamp(minEff/45)+clamp(r.margin/30)*.3+clamp(cellStats(x,y).tpi1k/20)*.3,lm:lm.id});
+    }
+    out.push(...nms(found.sort((a,b)=>b.s1-a.s1),400/m,10));
+    progress((li+1)/landmarks.length,'angles'); await tick();
+  }
+  return out;
+}
+function nms(sorted,rpx,max){
+  const cell=Math.max(1,rpx),grid=new Map(),out=[];
+  for(const p of sorted){
+    const gx=Math.floor(p.x/cell),gy=Math.floor(p.y/cell);let ok=true;
+    for(let dy=-1;dy<=1&&ok;dy++)for(let dx=-1;dx<=1&&ok;dx++){const l=grid.get((gx+dx)+','+(gy+dy));if(l)for(const q of l)if(Math.hypot(q.x-p.x,q.y-p.y)<rpx){ok=false;break;}}
+    if(!ok)continue; const k=gx+','+gy; (grid.get(k)||grid.set(k,[]).get(k)).push(p); out.push(p); if(out.length>=max)break;
+  }
+  return out;
+}
+
+/* ---- stage 2: full viewshed + landmark sight lines ---- */
+const RAYS=144,MAXD=15000;
+function viewshed(x,y,eye,m){
+  const far=new Float32Array(RAYS),dth=2*Math.PI/RAYS,maxK=Math.floor(MAXD/m);
+  let area=0,r2=0,longest={d:0,b:0};
+  for(let r=0;r<RAYS;r++){
+    const b=r*360/RAYS,sx=Math.sin(b*RAD),sy=-Math.cos(b*RAD);let maxA=-Infinity,last=0;
+    for(let k=1;k<=maxK;k++){
+      const xi=(x+sx*k+.5)|0,yi=(y+sy*k+.5)|0; if(xi<0||yi<0||xi>=W||yi>=H)break;
+      const i=yi*W+xi,e=E[i]; if(e!==e)break;
+      const d=k*m,f=fNear(d),top=e+(T[i]-e)*f,a=(top-drop(d)-eye)/d;
+      if(a>=maxA){area+=d*dth*m;last=d;}
+      if(a>maxA)maxA=a;
+    }
+    far[r]=last; if(last>2000)r2++; if(last>longest.d)longest={d:last,b};
+  }
+  return{area:area/1e6,farFrac:r2/RAYS,far,longest};
+}
+function sightTo(x,y,eye,m,lat,lon,topAbove){
+  // returns {visible, D, bearing, margin}
+  const p=ll2px(lat,lon),dx=p.x-x,dy=p.y-y,Dp=Math.hypot(dx,dy),D=Dp*m;
+  const bi=((p.y|0)*W+(p.x|0)); const base=(p.x>=0&&p.y>=0&&p.x<W&&p.y<H&&E[bi]===E[bi])?E[bi]:null;
+  return{p,D,Dp,base,b:(Math.atan2(dx,-dy)/RAD+360)%360,
+    test(top){ const tA=(top-drop(D)-eye)/D; let margin=Infinity;
+      const n=Math.ceil(Dp/2);
+      for(let s=1;s<n;s++){const fr=s/n,d=fr*D; if(d<30||D-d<200)continue;
+        const xi=(x+dx*fr+.5)|0,yi=(y+dy*fr+.5)|0; if(xi<0||yi<0||xi>=W||yi>=H)continue;
+        const i=yi*W+xi,e=E[i]; if(e!==e)continue; const f=fNear(d),a=(e+(T[i]-e)*f-drop(d)-eye)/d;
+        const mg=(tA-a)*d; if(mg<margin)margin=mg; if(a>tA)return{ok:false,margin:mg,at:d};}
+      return{ok:true,margin};}};
+}
+function landmarksFrom(x,y,eye,m,landmarks){
+  const out=[];
+  for(const lm of landmarks){
+    const s=sightTo(x,y,eye,m,lm.lat,lm.lon); if(s.D<400||s.D>25000)continue;
+    const base=s.base??lm.g, r=s.test(base+lm.h*.85);
+    if(r.ok) out.push({id:lm.id,d:s.D,b:s.b,margin:r.margin});
+  }
+  return out;
+}
+function evalPx(x,y,landmarks,extraEye=0){
+  x=Math.round(x);y=Math.round(y);
+  const e=E[y*W+x]; if(!(e===e)) return null;
+  const ll=px2ll(x+.5,y+.5),m=mpp(ll.lat),eye=e+opts.eye+extraEye,st=cellStats(x,y);
+  const vs=viewshed(x,y,eye,m);
+  return{x,y,lat:ll.lat,lon:ll.lon,elev:e,...st,...vs,lms:landmarksFrom(x,y,eye,m,landmarks)};
+}
+async function evaluate(pool,landmarks,progress=()=>{}){
+  const out=[];
+  for(let i=0;i<pool.length;i++){
+    const r=evalPx(pool[i].x,pool[i].y,landmarks); if(r) out.push(r);
+    if(i%12===0){progress(i/pool.length,'views');await tick();}
+  }
+  return out;
+}
+function evalLatLon(lat,lon,landmarks,extraEye=0){const p=ll2px(lat,lon);if(p.x<0||p.y<0||p.x>=W||p.y>=H)return null;return evalPx(p.x,p.y,landmarks,extraEye);}
+function elevAt(lat,lon){const p=ll2px(lat,lon),xi=p.x|0,yi=p.y|0;if(xi<0||yi<0||xi>=W||yi>=H)return null;const v=E[yi*W+xi];return v===v?v:null;}
+function knownSees(k,landmarks){
+  const p=ll2px(k.lat,k.lon); if(p.x<0||p.y<0||p.x>=W||p.y>=H) return [];
+  const e=E[(p.y|0)*W+(p.x|0)]; if(!(e===e)) return [];
+  const m=mpp(k.lat); return landmarksFrom(p.x,p.y,e+opts.eye+(k.plat||0),m,landmarks);
+}
+function profile(lat,lon,brg,len,n=160){
+  const p=ll2px(lat,lon),m=mpp(lat),out=[];
+  for(let i=0;i<=n;i++){const d=len*i/n,k=d/m,xi=(p.x+Math.sin(brg*RAD)*k+.5)|0,yi=(p.y-Math.cos(brg*RAD)*k+.5)|0;
+    if(xi<0||yi<0||xi>=W||yi>=H)break;const j=yi*W+xi;out.push({d,e:E[j]-drop(d),t:T[j]-drop(d)});}
+  return out;
+}
+function layerImage(kind){
+  const c=document.createElement('canvas');c.width=W2;c.height=H2;const g=c.getContext('2d'),img=g.createImageData(W2,H2),D=img.data;
+  for(let y=0;y<H2;y++)for(let x=0;x<W2;x++){
+    const j=(y*W2+x)*4;let v,col;
+    if(kind==='tpi'){const c0=boxMean(IE,x,y,1),t=c0-boxMean(IE,x,y,R1K);if(t!==t){D[j+3]=0;continue;}
+      v=clamp(t/25,-1,1); col=v>0?[255,Math.round(200-80*v),Math.round(90-60*v)]:[90,110,200];D[j+3]=Math.round(Math.abs(v)*(v>0?230:120));}
+    else{const gg=boxMean(IG,x,y,0);if(gg!==gg){D[j+3]=0;continue;}v=gg;col=[80,220,130];D[j+3]=Math.round(clamp(v*1.1)*200);}
+    D[j]=col[0];D[j+1]=col[1];D[j+2]=col[2];
+  }
+  g.putImageData(img,0,0);return c.toDataURL();
+}
+function bounds(){const a=px2ll(0,0),b=px2ll(W,H);return[[b.lat,a.lon],[a.lat,b.lon]];}
+function mergePools(a,b){const m0=mpp(51.5),out=a.slice();for(const o of b)if(!out.some(p=>Math.hypot(p.x-o.x,p.y-o.y)<100/m0))out.push(o);return out;}
+return{load,scan,landmarkScan,mergePools,evaluate,evalLatLon,elevAt,knownSees,profile,layerImage,bounds,setClutter,opts,isReady:()=>ready,RAYS,MAXD,ll2px,px2ll};
+})();
+/* ENGINE END */
+
+
+/* =====================================================================
+   REFERENCE DATA
+   ===================================================================== */
+// Landmarks: g ground (m, fallback), h height above ground, k how iconic
+const LANDMARKS=[
+ {id:'ally',name:'Alexandra Palace',lat:51.5942,lon:-0.1300,g:90,h:66,k:.9},
+ {id:'shard',name:'The Shard',lat:51.5045,lon:-0.0865,g:5,h:310,k:1},
+ {id:'22b',name:'22 Bishopsgate',lat:51.5146,lon:-0.0826,g:15,h:278,k:.7},
+ {id:'ocs',name:'One Canada Square',lat:51.5049,lon:-0.0195,g:5,h:235,k:.85},
+ {id:'stpauls',name:'St Paul’s Cathedral',lat:51.5138,lon:-0.0984,g:18,h:111,k:1},
+ {id:'bt',name:'BT Tower',lat:51.5215,lon:-0.1389,g:25,h:177,k:.8},
+ {id:'eye',name:'London Eye',lat:51.5033,lon:-0.1196,g:5,h:135,k:.8},
+ {id:'bigben',name:'Elizabeth Tower',lat:51.5007,lon:-0.1246,g:5,h:96,k:.95},
+ {id:'gherkin',name:'The Gherkin',lat:51.5145,lon:-0.0803,g:15,h:180,k:.8},
+ {id:'walkie',name:'Walkie-Talkie',lat:51.5112,lon:-0.0835,g:15,h:160,k:.6},
+ {id:'battersea',name:'Battersea Power Station',lat:51.4820,lon:-0.1445,g:5,h:101,k:.85},
+ {id:'wembley',name:'Wembley Stadium arch',lat:51.5560,lon:-0.2796,g:40,h:133,k:.85},
+ {id:'cptx',name:'Crystal Palace mast',lat:51.4243,lon:-0.0754,g:110,h:219,k:.65},
+ {id:'towerbridge',name:'Tower Bridge',lat:51.5055,lon:-0.0754,g:5,h:65,k:.9},
+ {id:'o2',name:'The O2',lat:51.5030,lon:0.0032,g:3,h:52,k:.6},
+ {id:'orbit',name:'ArcelorMittal Orbit',lat:51.5383,lon:-0.0130,g:10,h:114,k:.6},
+ {id:'strata',name:'Strata SE1',lat:51.4936,lon:-0.0997,g:5,h:148,k:.45},
+ {id:'wcath',name:'Westminster Cathedral tower',lat:51.4958,lon:-0.1393,g:5,h:87,k:.55},
+];
+// Well-known viewpoints (they define what is NOT rare). plat = height above ground.
+const FAMOUS=[
+ ['Parliament Hill',51.5594,-0.1610],['Primrose Hill',51.5394,-0.1609],['Kenwood',51.5713,-0.1676],['Alexandra Palace terrace',51.5942,-0.1300],
+ ['Greenwich Park',51.4774,-0.0011],['Blackheath Point',51.4712,-0.0122],['One Tree Hill',51.4534,-0.0530],['Telegraph Hill',51.4677,-0.0442],
+ ['Horniman Gardens',51.4404,-0.0606],['Nunhead Cemetery',51.4630,-0.0524],['Brockwell Park',51.4510,-0.1065],['Severndroog Castle',51.4682,0.0700,18],
+ ['King Henry’s Mound',51.4475,-0.2951],['Richmond Hill',51.4524,-0.2985],['Horsenden Hill',51.5428,-0.3158],['Harrow on the Hill',51.5733,-0.3368],
+ ['Pole Hill',51.6266,-0.0006],['Stave Hill',51.5003,-0.0457],['Crystal Palace Park',51.4215,-0.0700],['Hampstead Heath, Whitestone Pond',51.5627,-0.1782],
+ ['Waterloo Bridge',51.5085,-0.1168,10],['Westminster Bridge',51.5008,-0.1219,8],['Golden Jubilee Bridges',51.5065,-0.1218,10],['Millennium Bridge',51.5096,-0.0985,8],
+ ['Horizon 22',51.5146,-0.0826,254],['Sky Garden',51.5112,-0.0835,155],['The Shard',51.5045,-0.0865,244],['London Eye',51.5033,-0.1196,135],
+ ['St Paul’s Golden Gallery',51.5138,-0.0984,85],['The Monument',51.5101,-0.0859,50],['Tower Bridge walkways',51.5055,-0.0754,42],['Cable car',51.5036,0.0135,90],
+ ['Tate Modern',51.5076,-0.0994,55],['One New Change',51.5137,-0.0960,30],['Queen Elizabeth Hall roof',51.5066,-0.1165,20],['Frank’s Café',51.4693,-0.0681,30],
+].map(([name,lat,lon,plat=0])=>({name,lat,lon,plat,famous:true}));
+
+const FACTORS=[['standout','Height above surroundings'],['reach','View reach'],['landmarks','Landmarks in sight'],['angle','Unusual angle'],
+  ['green','Green oasis'],['obscurity','Off the beaten track'],['sun','Sun on the horizon'],['access','Near a station']];
+const PRESETS={
+ hidden:{w:{standout:5,reach:3,landmarks:1,angle:1,green:1,obscurity:4,sun:0,access:1},hint:'Spots that stand well above everything around them, with views out, and that aren’t already known as viewpoints.'},
+ longview:{w:{standout:2,reach:5,landmarks:2,angle:1,green:0,obscurity:3,sun:0,access:1},hint:'The biggest visible area and the most directions where you can see beyond 2 km over the rooftops.'},
+ angles:{w:{standout:1,reach:1,landmarks:3,angle:5,green:0,obscurity:3,sun:0,access:1},hint:'A landmark seen from a bearing and distance that no famous or mapped viewpoint gives you.'},
+ oasis:{w:{standout:1,reach:1,landmarks:0,angle:0,green:5,obscurity:2,sun:0,access:1},hint:'Patches of green that are much greener than the dense streets around them.'},
+ sun:{w:{standout:2,reach:2,landmarks:1,angle:1,green:1,obscurity:3,sun:5,access:1},hint:'An open horizon in the direction of the sunset (or sunrise) on your chosen date.'},
+};
+
+/* =====================================================================
+   SUN (formulas after SunCalc, BSD-2 © V. Agafonkin)
+   ===================================================================== */
+const PI=Math.PI,rad=PI/180,dayMs=864e5,J1970=2440588,J2000=2451545,OBL=rad*23.4397;
+const toDays=d=>d.valueOf()/dayMs-0.5+J1970-J2000,fromJulian=j=>new Date((j+0.5-J1970)*dayMs);
+const DEC=(l,b)=>Math.asin(Math.sin(b)*Math.cos(OBL)+Math.cos(b)*Math.sin(OBL)*Math.sin(l));
+const RA=(l,b)=>Math.atan2(Math.sin(l)*Math.cos(OBL)-Math.tan(b)*Math.sin(OBL),Math.cos(l));
+const solarM=d=>rad*(357.5291+0.98560028*d);
+const eclLon=M=>M+rad*(1.9148*Math.sin(M)+0.02*Math.sin(2*M)+0.0003*Math.sin(3*M))+rad*102.9372+PI;
+function sunPos(date,lat,lon){const lw=rad*-lon,phi=rad*lat,d=toDays(date),L=eclLon(solarM(d)),dec=DEC(L,0),ra=RA(L,0),H=rad*(280.16+360.9856235*d)-lw-ra;
+  return{bearing:(Math.atan2(Math.sin(H),Math.cos(H)*Math.sin(phi)-Math.tan(dec)*Math.cos(phi))/rad+540)%360};}
+function sunTimes(date,lat,lon){const J0=0.0009,lw=rad*-lon,phi=rad*lat,d=toDays(date),n=Math.round(d-J0-lw/(2*PI)),ds=J0+lw/(2*PI)+n,M=solarM(ds),L=eclLon(M),dec=DEC(L,0),
+  Jn=J2000+ds+0.0053*Math.sin(M)-0.0069*Math.sin(2*L),w=Math.acos((Math.sin(-0.833*rad)-Math.sin(phi)*Math.sin(dec))/(Math.cos(phi)*Math.cos(dec))),
+  Js=J2000+J0+(w+lw)/(2*PI)+n+0.0053*Math.sin(M)-0.0069*Math.sin(2*L);return{sunrise:fromJulian(Jn-(Js-Jn)),sunset:fromJulian(Js)};}
+const TF=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'2-digit',minute:'2-digit',hour12:false});
+const DF=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',weekday:'short',day:'numeric',month:'short'});
+const YMD=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'});
+const noonOf=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(Date.UTC(y,m-1,d,12));};
+const MONTHS='JFMAMJJASOND'.split(''),MONTHS_LONG=['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+/* =====================================================================
+   HELPERS
+   ===================================================================== */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const R_E=6371000;
+function dist(a,b){const p1=a.lat*rad,p2=b.lat*rad,dp=(b.lat-a.lat)*rad,dl=(b.lon-a.lon)*rad;return 2*R_E*Math.asin(Math.sqrt(Math.sin(dp/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2));}
+function bearing(a,b){const p1=a.lat*rad,p2=b.lat*rad,dl=(b.lon-a.lon)*rad;return(Math.atan2(Math.sin(dl)*Math.cos(p2),Math.cos(p1)*Math.sin(p2)-Math.sin(p1)*Math.cos(p2)*Math.cos(dl))/rad+360)%360;}
+function dest(a,brg,m){const d=m/R_E,t=brg*rad,p1=a.lat*rad,l1=a.lon*rad,p2=Math.asin(Math.sin(p1)*Math.cos(d)+Math.cos(p1)*Math.sin(d)*Math.cos(t));
+  return[p2/rad,(l1+Math.atan2(Math.sin(t)*Math.sin(d)*Math.cos(p1),Math.cos(d)-Math.sin(p1)*Math.sin(p2)))/rad];}
+const angDiff=(a,b)=>Math.abs(((a-b)%360+540)%360-180);
+const compass=b=>['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'][Math.round(b/22.5)%16];
+const km=m=>m>=1000?(m/1000).toFixed(m>=10000?0:1)+' km':Math.round(m)+' m';
+function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('show'),2800);}
+function scoreColor(s){const st=[[0,[92,96,190]],[40,[90,170,150]],[70,[140,210,130]],[100,[248,190,80]]];s=clamp(s,0,100);let i=0;while(i<st.length-2&&s>st[i+1][0])i++;
+  const[a,ca]=st[i],[b,cb]=st[i+1],t=(s-a)/(b-a);return`rgb(${ca.map((v,j)=>Math.round(v+(cb[j]-v)*t)).join(',')})`;}
+const store={get(k){try{return JSON.parse(localStorage.getItem(k));}catch(e){return null;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}};
+
+/* =====================================================================
+   STATE
+   ===================================================================== */
+const state={preset:'hidden',weights:{...PRESETS.hidden.w},date:YMD.format(new Date()),sunEvent:'sunset',
+  filters:{urban:true,unknown:true,landmark:false,station:false},
+  cands:[],results:[],known:FAMOUS.slice(),places:[],stations:[],selected:null,names:{}};
+const LMBYID=Object.fromEntries(LANDMARKS.map(l=>[l.id,l]));
+
+/* =====================================================================
+   OPEN DATA: OSM places, stations, mapped viewpoints (one Overpass call, cached a week)
+   ===================================================================== */
+// Public Overpass mirrors are often busy, so small queries race two mirrors and big ones try each in turn.
+const OVERPASS=['https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+async function overpassOne(u,q,timeout){
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),timeout);
+  try{const r=await fetch(u,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'},signal:c.signal});
+    if(!r.ok)throw new Error('HTTP '+r.status);const j=JSON.parse(await r.text());if(!j.elements)throw new Error('bad reply');return j;}
+  finally{clearTimeout(t);}
+}
+async function overpass(q,timeout=45000,race=false){
+  if(race) return Promise.any(OVERPASS.slice(0,2).map(u=>overpassOne(u,q,timeout)));
+  let err;for(const u of OVERPASS){try{return await overpassOne(u,q,timeout);}catch(e){err=e;}}
+  throw err;
+}
+async function loadOSM(){
+  const cached=store.get('lv-osm-v1');
+  if(cached&&Date.now()-cached.t<7*864e5) return cached;
+  const bb='51.25,-0.56,51.73,0.38';
+  const j=await overpass(`[out:json][timeout:80];(node["place"~"^(suburb|neighbourhood|quarter|village|town|hamlet)$"](${bb});node["railway"="station"](${bb});nwr["tourism"="viewpoint"](${bb}););out center tags;`,50000);
+  const places=[],stations=[],vps=[];
+  for(const e of j.elements){const lat=e.lat??e.center?.lat,lon=e.lon??e.center?.lon,t=e.tags||{};if(lat==null)continue;
+    const p=[+lat.toFixed(5),+lon.toFixed(5)];
+    if(t.tourism==='viewpoint')vps.push([...p,t.name||'']);else if(t.railway==='station'){if(t.name)stations.push([...p,t.name]);}else if(t.place&&t.name)places.push([...p,t.name,t.place]);}
+  const out={t:Date.now(),places,stations,vps};store.set('lv-osm-v1',out);return out;
+}
+function nearest(list,p){let best=null,bd=Infinity;for(const q of list){const d=dist(p,{lat:q[0],lon:q[1]});if(d<bd){bd=d;best=q;}}return best?{item:best,d:bd}:null;}
+function placeName(p){
+  let best=null,bs=Infinity;
+  for(const q of state.places){const d=dist(p,{lat:q[0],lon:q[1]}),w=q[3]==='town'?1.6:q[3]==='suburb'?1.25:1;const s=d/w;if(s<bs){bs=s;best=q;}}
+  return best?best[2]:'';
+}
+
+/* =====================================================================
+   SCORING
+   ===================================================================== */
+let knownByLm={};
+function computeKnown(){
+  knownByLm={};
+  for(const k of state.known){
+    k.sees=Engine.knownSees(k,LANDMARKS);
+    for(const s of k.sees)(knownByLm[s.id]||(knownByLm[s.id]=[])).push({fromB:(s.b+180)%360,d:s.d,name:k.name});
+  }
+}
+function angleRarity(v){
+  const fromB=(v.b+180)%360;let minEff=90,closest=null;
+  for(const k of knownByLm[v.id]||[]){const da=angDiff(fromB,k.fromB),eff=Math.hypot(da,25*Math.abs(Math.log2(v.d/k.d)));if(eff<minEff){minEff=eff;closest=k;}}
+  return{minEff,closest};
+}
+function sunBearing(ev,dateStr){const t=sunTimes(noonOf(dateStr),51.5,-0.12);return sunPos(ev==='sunrise'?t.sunrise:t.sunset,51.5,-0.12).bearing;}
+function farToward(c,b,spread=5){const R=Engine.RAYS||144,step=360/R;let s=0,n=0;for(let a=-spread;a<=spread;a+=step){const i=Math.round(((b+a+360)%360)/step)%R;s+=c.far[i];n++;}return s/n;}
+function annotate(c){
+  c.lms.forEach(v=>{const r=angleRarity(v);v.rar=r.minEff;v.closest=r.closest;});
+  const kn=state.known.reduce((b,k)=>{const d=dist(c,k);return d<b.d?{d,k}:b;},{d:Infinity,k:null});
+  c.knownD=kn.d;c.knownName=kn.k?.name||'';
+  const st=nearest(state.stations,c);c.station=st?{name:st.item[2],d:st.d}:null;
+  c.place=placeName(c);
+  c.dCentre=dist(c,{lat:51.5074,lon:-0.1278});
+}
+function factors(c,sb){
+  const f={};
+  f.standout=.5*clamp(c.tpi1k/25)+.2*clamp(c.tpi250/8)+.3*clamp(c.tpi2500/40);
+  f.reach=.55*clamp(Math.log(1+c.area)/Math.log(31))+.45*clamp(c.farFrac/.8);
+  let ls=0,best=null,bs=0;
+  for(const v of c.lms){const lm=LMBYID[v.id],df=v.d<6000?1:clamp(1-(v.d-6000)/19000*.6);ls+=lm.k*df;
+    const s=clamp(v.rar/45)*lm.k*df;if(s>bs){bs=s;best=v;}}
+  f.landmarks=clamp(ls/4);f.angle=bs;c.bestAngle=best;
+  // green here, grey around: rewards an island of green inside dense streets
+  f.green=clamp(clamp(c.gl)*Math.pow(1-clamp(c.gn),1.5)/.62);
+  f.obscurity=clamp((c.knownD-150)/1350);
+  c.farSun=farToward(c,sb);f.sun=clamp(Math.log(1+c.farSun/400)/Math.log(11));
+  f.access=c.station?clamp(1-(c.station.d-400)/2400):.5;
+  return f;
+}
+function kindOf(c){
+  if(c.gl>=.5&&c.gn<=.42&&c.tpi1k<8) return 'Green oasis';
+  if(c.tpi250>2.5&&c.tpi1k>8) return 'Hilltop';
+  if(c.bestAngle&&c.f.angle>.5&&c.tpi1k<6) return 'Sight line';
+  if(c.farFrac>.12&&c.tpi1k>2) return 'Hill brow';
+  return 'Outlook';
+}
+function scoreOne(c,sb,sw){c.f=factors(c,sb);let s=0;for(const[k]of FACTORS)s+=state.weights[k]*c.f[k];c.score=sw?s/sw*100:0;c.kind=kindOf(c);}
+function rank(){
+  const sb=sunBearing(state.sunEvent,state.date);
+  let sw=0;for(const[k]of FACTORS)sw+=state.weights[k];
+  for(const c of state.cands) scoreOne(c,sb,sw);
+  if(state.selected?.custom) scoreOne(state.selected,sb,sw);
+  const F=state.filters;
+  const pass=c=>(!F.urban||(c.gn<=.55&&c.dCentre<=20000))&&(!F.unknown||c.knownD>=300)&&(!F.landmark||c.lms.length>0)&&(!F.station||(c.station&&c.station.d<=1000));
+  const sorted=state.cands.filter(pass).sort((a,b)=>b.score-a.score),out=[];
+  for(const c of sorted){if(out.some(o=>dist(o,c)<350))continue;out.push(c);if(out.length>=120)break;}
+  out.forEach((c,i)=>c.rank=i+1);
+  state.results=out;
+}
+
+/* =====================================================================
+   NAMES (OSM Nominatim reverse, gentle 1 request/second queue, cached)
+   ===================================================================== */
+const nameKey=c=>c.lat.toFixed(4)+','+c.lon.toFixed(4);
+Object.assign(state.names,store.get('lv-names-v1')||{});
+let nameQueue=[],naming=false;
+function queueNames(list){for(const c of list){const k=nameKey(c);if(!state.names[k]&&!nameQueue.includes(c))nameQueue.push(c);}if(!naming)runNames();}
+async function runNames(){
+  naming=true;
+  while(nameQueue.length){
+    const c=nameQueue.shift(),k=nameKey(c);if(state.names[k])continue;
+    try{const j=await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&addressdetails=1&lat=${c.lat}&lon=${c.lon}`)).json();
+      const a=j.address||{};state.names[k]={road:a.road||a.pedestrian||a.footway||a.path||'',park:(j.category==='leisure'||j.type==='park')?j.name:'',area:a.neighbourhood||a.suburb||a.quarter||''};
+      store.set('lv-names-v1',state.names);updateCardName(c);
+    }catch(e){state.names[k]={road:'',area:''};}
+    await new Promise(r=>setTimeout(r,1100));
+  }
+  naming=false;
+}
+function titleOf(c){
+  if(c.snapLabel) return c.snapLabel;
+  if(c.custom) return 'Your spot';
+  const n=state.names[nameKey(c)];
+  if(n?.park) return n.park;
+  if(n?.road) return `${n.road}`;
+  return `${c.kind} near ${c.place||'London'}`;
+}
+function subOf(c){const n=state.names[nameKey(c)];return [c.kind,n?.area||c.place].filter(Boolean).join(' · ');}
+
+/* =====================================================================
+   LIST + MAP
+   ===================================================================== */
+function reasonPills(c){
+  const p=[];
+  if(c.tpi1k>=10)p.push(`<span class="pill a">+${Math.round(c.tpi1k)} m above 1 km around</span>`);
+  if(c.bestAngle&&c.f.angle>=.45)p.push(`<span class="pill v">Rare angle: ${esc(LMBYID[c.bestAngle.id].name)}</span>`);
+  if(c.f.green>=.6)p.push(`<span class="pill g">Green oasis ${Math.round(c.gl*100)}%</span>`);
+  if(state.weights.sun&&c.f.sun>=.6)p.push(`<span class="pill s">${state.sunEvent==='sunset'?'Sunset':'Sunrise'} horizon ${km(c.farSun)}</span>`);
+  if(c.longest.d>=8000&&p.length<3)p.push(`<span class="pill">Sees ${km(c.longest.d)} ${compass(c.longest.b)}</span>`);
+  return p.join('');
+}
+function renderList(){
+  $('#count').textContent=`${state.results.length} spots from ${state.cands.length} analysed`;
+  $('#cards').innerHTML=state.results.map(c=>`<li><button class="card${state.selected===c?' active':''}" data-i="${c.id}" type="button">
+    <div class="rank">${c.rank}</div>
+    <div><div class="nm" data-name="${c.id}">${esc(titleOf(c))}</div><div class="sub" data-sub="${c.id}">${esc(subOf(c))}</div>
+      <div class="stats"><b>${Math.round(c.elev)} m</b> · sees <b>${c.area.toFixed(1)} km²</b>${c.lms.length?` · <b>${c.lms.length}</b> landmark${c.lms.length>1?'s':''}`:''}</div>
+      <div class="pills">${reasonPills(c)}</div></div>
+    <div class="score" style="background:${scoreColor(c.score)}">${Math.round(c.score)}</div></button></li>`).join('')||'<li class="small faint" style="padding:14px">No spots match these filters.</li>';
+  queueNames(state.results.slice(0,30));
+}
+function updateCardName(c){
+  const n=document.querySelector(`[data-name="${c.id}"]`);if(n)n.textContent=titleOf(c);
+  const s=document.querySelector(`[data-sub="${c.id}"]`);if(s)s.textContent=subOf(c);
+  if(state.selected===c){const h=$('#dTitle');if(h)h.textContent=titleOf(c);}
+  markers[c.id]?.setTooltipContent(tipOf(c));
+}
+let map,candLayer,selLayer,knownLayer,lmLayer,markers={},lmMarkers={},overlays={};
+const tipOf=c=>`<b>${esc(titleOf(c))}</b><br>#${c.rank} · ${Math.round(c.score)} · ${Math.round(c.elev)} m`;
+function initMap(){
+  map=L.map('map').setView([51.505,-0.12],11);
+  const dark=L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'});
+  const sat=L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2020_3857/default/g/{z}/{y}/{x}.jpg',{maxZoom:17,maxNativeZoom:15,attribution:'<a href="https://s2maps.eu">Sentinel-2 cloudless</a> by EOX (Copernicus Sentinel data 2020)'});
+  const topo=L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',{subdomains:'abc',maxZoom:17,attribution:'&copy; OpenStreetMap, SRTM | OpenTopoMap (CC-BY-SA)'});
+  const osm=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'});
+  dark.addTo(map);
+  lmLayer=L.layerGroup().addTo(map);knownLayer=L.layerGroup();candLayer=L.layerGroup().addTo(map);selLayer=L.layerGroup().addTo(map);
+  map._lc=L.control.layers({'Night':dark,'Satellite':sat,'Contours':topo,'OpenStreetMap':osm},{'Well-known viewpoints':knownLayer},{position:'topright'}).addTo(map);
+  L.control.scale({imperial:false,position:'bottomleft'}).addTo(map);
+  map.attributionControl.addAttribution('Analysis: Mapzen Terrain Tiles (AWS), Sentinel-2 cloudless by EOX');
+  const lg=L.control({position:'bottomright'});
+  lg.onAdd=()=>{const d=L.DomUtil.create('div','maplegend');d.innerHTML='<div><i style="background:rgba(248,181,69,.6);height:8px"></i>What you can see</div><div><i style="background:#ff8a3d"></i>Sunset</div><div><i style="background:#ffe066"></i>Sunrise</div><div><i style="background:#d9e2ff;height:1px"></i>Clear sight line</div>';return d;};
+  lg.addTo(map);
+  for(const lm of LANDMARKS){lmMarkers[lm.id]=L.marker([lm.lat,lm.lon],{icon:L.divIcon({className:'',html:'<div class="lm-pin"></div>',iconSize:[10,10]}),zIndexOffset:-200,keyboard:false})
+    .bindTooltip(esc(lm.name),{className:'tt',direction:'top',offset:[0,-6]}).addTo(lmLayer);}
+}
+function renderKnown(){
+  knownLayer.clearLayers();
+  for(const k of state.known) L.marker([k.lat,k.lon],{icon:L.divIcon({className:'',html:'<div class="kn-pin"></div>',iconSize:[7,7]}),keyboard:false,zIndexOffset:-300})
+    .bindTooltip(esc(k.name||'Mapped viewpoint')+(k.famous?' (famous)':' (OSM)'),{className:'tt'}).addTo(knownLayer);
+}
+function renderMarkers(){
+  candLayer.clearLayers();markers={};
+  [...state.results].reverse().forEach(c=>{
+    const top=c.rank<=15,sz=top?24:13;
+    markers[c.id]=L.marker([c.lat,c.lon],{icon:L.divIcon({className:'',html:`<div class="pin${state.selected===c?' sel':''}" style="--c:${scoreColor(c.score)}">${top?c.rank:''}</div>`,iconSize:[sz,sz]}),zIndexOffset:top?1000-c.rank:0,riseOnHover:true})
+      .bindTooltip(tipOf(c),{className:'tt',direction:'top',offset:[0,-sz/2]}).on('click',()=>select(c,true)).addTo(candLayer);
+  });
+}
+function addOverlays(){
+  const b=Engine.bounds();
+  overlays.tpi=L.imageOverlay(Engine.layerImage('tpi'),b,{opacity:.55,interactive:false});
+  overlays.green=L.imageOverlay(Engine.layerImage('green'),b,{opacity:.5,interactive:false});
+  map._lc.addOverlay(overlays.tpi,'Height above surroundings');
+  map._lc.addOverlay(overlays.green,'Greenness');
+}
+function drawSelection(c){
+  selLayer.clearLayers();
+  for(const lm of LANDMARKS){const m=lmMarkers[lm.id];m.unbindTooltip().bindTooltip(esc(lm.name),{className:'tt',direction:'top',offset:[0,-6]});m.getElement()?.firstChild?.classList.remove('on');}
+  document.querySelectorAll('.pin.sel').forEach(e=>e.classList.remove('sel'));
+  if(!c) return;
+  const poly=[];const R=c.far.length;for(let i=0;i<R;i++)poly.push(dest(c,i*360/R,Math.max(30,c.far[i])));
+  L.polygon(poly,{color:'#f8b545',weight:1,opacity:.7,fillOpacity:.16,interactive:false}).addTo(selLayer);
+  for(const[ev,col]of[['sunset','#ff8a3d'],['sunrise','#ffe066']]){const b=sunBearing(ev,state.date),p=dest(c,b,Math.max(1500,farToward(c,b)));
+    L.polyline([[c.lat,c.lon],p],{color:col,weight:3,dashArray:'1 7',lineCap:'round',interactive:false}).addTo(selLayer);}
+  for(const v of c.lms){const lm=LMBYID[v.id];
+    L.polyline([[c.lat,c.lon],[lm.lat,lm.lon]],{color:'#d9e2ff',weight:1,opacity:.45,dashArray:'4 6',interactive:false}).addTo(selLayer);
+    const m=lmMarkers[v.id];m.unbindTooltip().bindTooltip(esc(lm.name),{permanent:true,className:'lmlab',direction:'right',offset:[6,0]}).openTooltip();m.getElement()?.firstChild?.classList.add('on');}
+  markers[c.id]?.getElement()?.firstChild?.classList.add('sel');
+  if(c.custom) L.circleMarker([c.lat,c.lon],{radius:7,color:'#0c101b',weight:2,fillColor:'#ece8e1',fillOpacity:1}).bindTooltip('Your spot',{className:'tt'}).addTo(selLayer);
+}
+
+/* =====================================================================
+   DETAIL
+   ===================================================================== */
+function radarSVG(c){
+  const S=260,C=S/2,Rr=112,R=c.far.length,sc=d=>Rr*Math.log(1+d/150)/Math.log(1+15000/150);
+  const pt=(b,d)=>[C+Math.sin(b*rad)*sc(d),C-Math.cos(b*rad)*sc(d)];
+  const poly=[];for(let i=0;i<R;i++)poly.push(pt(i*360/R,c.far[i]).map(v=>v.toFixed(1)).join(','));
+  let s=`<svg class="radar" viewBox="0 0 ${S} ${S}" role="img" aria-label="How far you can see in each direction">`;
+  for(const[d,l]of[[500,'500 m'],[2000,'2 km'],[5000,'5 km'],[15000,'15 km']]){s+=`<circle cx="${C}" cy="${C}" r="${sc(d).toFixed(1)}" fill="none" stroke="#263150" stroke-dasharray="2 3"/><text x="${C+3}" y="${(C-sc(d)+10).toFixed(1)}" fill="#6b7591" font-size="8.5">${l}</text>`;}
+  for(const[t,b]of[['N',0],['E',90],['S',180],['W',270]]){const[x,y]=[C+Math.sin(b*rad)*(Rr+11),C-Math.cos(b*rad)*(Rr+11)+3.5];s+=`<text x="${x}" y="${y}" fill="#99a2b9" font-size="10" text-anchor="middle">${t}</text>`;}
+  s+=`<polygon points="${poly.join(' ')}" fill="rgba(248,181,69,.22)" stroke="#f8b545" stroke-width="1.2"/>`;
+  for(const[ev,col]of[['sunset','#ff8a3d'],['sunrise','#ffe066']]){const b=sunBearing(ev,state.date),[x,y]=pt(b,15000);s+=`<line x1="${C}" y1="${C}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${col}" stroke-width="1.5" stroke-dasharray="2 3"/>`;}
+  for(const v of c.lms){const[x,y]=pt(v.b,v.d);s+=`<rect x="${(x-3).toFixed(1)}" y="${(y-3).toFixed(1)}" width="6" height="6" transform="rotate(45 ${x.toFixed(1)} ${y.toFixed(1)})" fill="#d9e2ff"><title>${esc(LMBYID[v.id].name)}</title></rect>`;}
+  return s+`<circle cx="${C}" cy="${C}" r="3" fill="#ece8e1"/></svg>`;
+}
+function profileSVG(c,brg,len,targetTop,label){
+  const pr=Engine.profile(c.lat,c.lon,brg,len);if(pr.length<3)return'';
+  const Wd=360,Hd=150,pad=24,eye=c.elev+Engine.opts.eye;
+  const vals=pr.flatMap(p=>[p.e,p.t]).concat([eye,targetTop??eye]);
+  const lo=Math.min(...vals)-5,hi=Math.max(...vals)+5,X=d=>pad+(Wd-pad-6)*d/len,Y=v=>Hd-18-(Hd-30)*(v-lo)/(hi-lo);
+  let g=`M${X(0)},${Y(lo)} `+pr.map(p=>`L${X(p.d).toFixed(1)},${Y(p.e).toFixed(1)}`).join(' ')+` L${X(pr.at(-1).d)},${Y(lo)} Z`;
+  let t=pr.map((p,i)=>`${i?'L':'M'}${X(p.d).toFixed(1)},${Y(p.t).toFixed(1)}`).join(' ');
+  const endD=targetTop!=null?len:pr.at(-1).d,endH=targetTop??eye;
+  return`<svg class="prof" viewBox="0 0 ${Wd} ${Hd}" role="img" aria-label="Terrain profile">
+    <path d="${g}" fill="#26304f"/><path d="${t}" fill="none" stroke="#56628a" stroke-width="1" stroke-dasharray="3 2"/>
+    <line x1="${X(0)}" y1="${Y(eye)}" x2="${X(endD)}" y2="${Y(endH)}" stroke="#f8b545" stroke-width="1.4"/>
+    <circle cx="${X(0)}" cy="${Y(eye)}" r="3" fill="#ece8e1"/>${targetTop!=null?`<circle cx="${X(len)}" cy="${Y(targetTop)}" r="3" fill="#d9e2ff"/>`:''}
+    <text x="${pad}" y="11" fill="#99a2b9" font-size="10">${esc(label)}</text>
+    <text x="${pad}" y="${Hd-4}" fill="#6b7591" font-size="9">0</text><text x="${Wd-6}" y="${Hd-4}" fill="#6b7591" font-size="9" text-anchor="end">${km(len)}</text>
+    <text x="2" y="${Y(hi-5)+3}" fill="#6b7591" font-size="9">${Math.round(hi-5)}m</text><text x="2" y="${Y(lo+5)}" fill="#6b7591" font-size="9">${Math.round(lo+5)}m</text>
+  </svg><div class="small faint">Solid: bare ground (with Earth curvature) · dashed: assumed rooftops and trees · gold: your line of sight</div>`;
+}
+function monthsHTML(c){
+  const yr=+state.date.slice(0,4),cur=+state.date.slice(5,7);
+  const row=(ev,col)=>{let s=`<div class="lbl">${ev==='sunset'?'Sunset':'Sunrise'}</div>`;
+    for(let m=1;m<=12;m++){const b=sunBearing(ev,`${yr}-${String(m).padStart(2,'0')}-15`),f=farToward(c,b),v=clamp(Math.log(1+f/400)/Math.log(11));
+      s+=`<div class="mc${m===cur?' cur':''}" title="${MONTHS_LONG[m-1]}: you can see ${km(f)} towards the ${ev} (${Math.round(b)}°)" style="background:color-mix(in srgb, ${col} ${Math.round(v*100)}%, #1f2944)"></div>`;}return s;};
+  return`<div class="months"><div></div>${MONTHS.map(m=>`<div class="mh">${m}</div>`).join('')}${row('sunset','#ff8a3d')}${row('sunrise','#ffe066')}</div>`;
+}
+function svUrl(c,heading){return`https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${c.lat.toFixed(6)},${c.lon.toFixed(6)}&heading=${Math.round(heading)}&pitch=0&fov=90`;}
+function renderDetail(c,scroll){
+  const el=$('#detailView'),t=sunTimes(noonOf(state.date),c.lat,c.lon);
+  const bars=FACTORS.map(([k,l])=>`<div>${l}</div><div class="bar"><i style="width:${Math.round(c.f[k]*100)}%"></i></div><div class="w">×${state.weights[k]}</div>`).join('');
+  const lmRows=c.lms.slice().sort((a,b)=>b.rar-a.rar).map(v=>{const lm=LMBYID[v.id],fromB=(v.b+180)%360;
+    const rtxt=v.closest?`${Math.round(v.rar)}° away from the nearest known view of it (${esc(v.closest.name||'a mapped viewpoint')})`:'No known viewpoint sees it at all';
+    return`<li data-lm="${v.id}"><span>${esc(lm.name)}</span><span class="meta">${km(v.d)} · look ${compass(v.b)}</span><span class="rar${v.rar>=30?' hi':''}">Seen from its ${compass(fromB)} side · ${rtxt}</span></li>`;}).join('');
+  const heading=c.bestAngle?c.bestAngle.b:c.longest.b;
+  el.innerHTML=`
+  <div class="dhead">
+    <button class="back" id="backBtn" type="button">← The catalogue</button>
+    <div class="dtitle"><div style="flex:1"><h2 id="dTitle">${esc(titleOf(c))}</h2><div class="sub">${c.custom?'A spot you picked · not ranked':`${esc(subOf(c))} · #${c.rank}`}</div><div class="pills">${reasonPills(c)}</div></div>
+      <div class="score" style="background:${scoreColor(c.score)}">${Math.round(c.score)}</div></div>
+    <div class="facts">
+      <div class="fact"><div class="k">Ground height</div><div class="v">${Math.round(c.elev)} m <small>above sea level</small></div></div>
+      <div class="fact"><div class="k">Above surroundings</div><div class="v">${c.tpi1k>=0?'+':''}${Math.round(c.tpi1k)} m <small>vs 1 km around (${c.tpi2500>=0?'+':''}${Math.round(c.tpi2500)} m vs 2.5 km)</small></div></div>
+      <div class="fact"><div class="k">Visible area</div><div class="v">${c.area.toFixed(1)} km² <small>${Math.round(c.farFrac*100)}% of directions see beyond 2 km</small></div></div>
+      <div class="fact"><div class="k">Longest sight line</div><div class="v">${km(c.longest.d)} <small>to the ${compass(c.longest.b)}</small></div></div>
+    </div>
+    <div id="snapNote" class="note small"><span class="spinner"></span> Finding the nearest public street, path or park…</div>
+  </div>
+  <section class="sec"><h3>Why it scores ${Math.round(c.score)}</h3><div class="bars">${bars}</div></section>
+  <section class="sec"><h3>What you can see, by direction</h3>${radarSVG(c)}
+    <p class="small faint" style="margin:4px 0 0">Distance you can see in each direction, on a log scale, assuming rooftops and trees ${Engine.opts.clutterUrban} m tall. Dotted lines show the sunset and sunrise bearings on ${DF.format(noonOf(state.date))}. Diamonds are landmarks.</p></section>
+  <section class="sec"><h3>Landmarks in clear sight</h3>${c.lms.length?`<ul class="lmlist" id="lmList">${lmRows}</ul>`:'<p class="small faint">None of the tracked landmarks clear the assumed rooftops from here.</p>'}</section>
+  <section class="sec"><h3>Terrain profile</h3><div id="prof"></div>
+    <div class="links" id="profBtns"><button class="btn small" data-pb="longest" type="button">Longest view (${compass(c.longest.b)})</button>${c.lms.length?'<span class="small faint" style="align-self:center">or tap a landmark above</span>':''}</div></section>
+  <section class="sec"><h3>Greenery</h3><dl class="kv">
+    <dt>Within 150 m</dt><dd>${Math.round(c.gl*100)}% green</dd><dt>Within 1.25 km</dt><dd>${Math.round(c.gn*100)}% green</dd></dl>
+    <p class="small faint" style="margin:6px 0 0">${c.gl-c.gn>.25?'A clear green island in its neighbourhood.':c.gl>.6?'Green, though so is the area around it.':'Mostly built up nearby.'}</p></section>
+  <section class="sec"><h3>Sun on ${DF.format(noonOf(state.date))}</h3>
+    <dl class="kv"><dt>Sunrise</dt><dd>${TF.format(t.sunrise)} · ${compass(sunBearing('sunrise',state.date))} · you can see ${km(farToward(c,sunBearing('sunrise',state.date)))} that way</dd>
+    <dt>Sunset</dt><dd>${TF.format(t.sunset)} · ${compass(sunBearing('sunset',state.date))} · you can see ${km(farToward(c,sunBearing('sunset',state.date)))} that way</dd></dl>
+    ${monthsHTML(c)}<p class="small faint" style="margin:6px 0 0">Brighter cells mean a longer open horizon towards the sun in that month.</p></section>
+  <section class="sec"><h3>Getting there</h3><dl class="kv">
+    <dt>Nearest station</dt><dd id="stationDD">${c.station?`${esc(c.station.name)} · ${km(c.station.d)} (~${Math.max(1,Math.round(c.station.d*1.3/80))} min walk)`:'<span class="spinner"></span> Asking TfL…'}</dd>
+    <dt>Nearest known viewpoint</dt><dd>${esc(c.knownName||'—')} · ${km(c.knownD)}</dd></dl>
+    <div class="links">
+      <a class="btn small primary" target="_blank" rel="noopener" href="${svUrl(c,heading)}" id="svLink">Check it in Street View</a>
+      <a class="btn small" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${c.lat},${c.lon}&travelmode=transit">Directions</a>
+      <a class="btn small" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=${c.lat}&mlon=${c.lon}#map=18/${c.lat}/${c.lon}">OSM</a>
+      <button class="btn small" id="shareBtn" type="button">Copy link</button>
+    </div>
+    <p class="small faint" style="margin:10px 0 0">The terrain model has no buildings, so a single tall block or a dense tree line can still hide a view. Street View is the quickest way to check.</p></section>`;
+  $('#listView').classList.add('hidden');el.classList.remove('hidden');
+  if(scroll){el.scrollTop=0;if(innerWidth<=820)el.scrollIntoView({behavior:'smooth'});}
+  $('#backBtn').onclick=closeDetail;
+  $('#shareBtn').onclick=()=>navigator.clipboard?.writeText(location.href).then(()=>toast('Link copied'));
+  const showProf=(brg,len,top,label)=>{$('#prof').innerHTML=profileSVG(c,brg,len,top,label);};
+  showProf(c.longest.b,Math.max(1500,c.longest.d*1.1),null,`Towards the ${compass(c.longest.b)}: visible for ${km(c.longest.d)}`);
+  $('#profBtns [data-pb="longest"]').onclick=()=>{document.querySelectorAll('#lmList li').forEach(l=>l.classList.remove('on'));showProf(c.longest.b,Math.max(1500,c.longest.d*1.1),null,`Towards the ${compass(c.longest.b)}: visible for ${km(c.longest.d)}`);};
+  document.querySelectorAll('#lmList li').forEach(li=>li.onclick=()=>{const v=c.lms.find(x=>x.id===li.dataset.lm),lm=LMBYID[v.id];
+    document.querySelectorAll('#lmList li').forEach(l=>l.classList.toggle('on',l===li));
+    const base=Engine.elevAt(lm.lat,lm.lon)??lm.g;showProf(v.b,v.d,base+lm.h*.85-v.d*v.d/(2*R_E*7/6),`To ${lm.name} (${km(v.d)}, clears by ${Math.round(v.margin)} m)`);
+    $('#svLink').href=svUrl(c,v.b);});
+  drawSelection(c);
+  if(!c.snapped) snap(c); else snapNote(c);
+  if(!c.station) tflStation(c);
+}
+async function tflStation(c){
+  try{const j=await (await fetch(`https://api.tfl.gov.uk/StopPoint/?lat=${c.lat}&lon=${c.lon}&stopTypes=NaptanMetroStation,NaptanRailStation&radius=2500`)).json();
+    const s=(j.stopPoints||[]).sort((a,b)=>a.distance-b.distance)[0];
+    const el=document.getElementById('stationDD');if(!el||state.selected!==c)return;
+    el.innerHTML=s?`${esc(s.commonName.replace(/ (Underground|Rail|DLR) Station$/,'').replace(/ Station$/,''))} · ${km(s.distance)} (~${Math.max(1,Math.round(s.distance*1.3/80))} min walk) <span class="faint">· TfL</span>`:'No station within 2.5 km';
+  }catch(e){const el=document.getElementById('stationDD');if(el)el.textContent='Station lookup unavailable';}
+}
+function snapNote(c){const n=$('#snapNote');if(!n)return;
+  n.innerHTML=c.snapMsg||'';n.style.display=c.snapMsg?'':'none';}
+async function snap(c){
+  const q=`[out:json][timeout:20];(way(around:120,${c.lat},${c.lon})["highway"]["highway"!~"^(motorway|motorway_link|trunk|trunk_link|construction|proposed|raceway|bus_guideway)$"]["access"!~"^(private|no)$"];way(around:120,${c.lat},${c.lon})["leisure"~"^(park|common|nature_reserve|recreation_ground|garden)$"]["access"!~"^(private|no)$"];);out tags geom;`;
+  let j;try{j=await overpass(q,25000,true);}catch(e){
+    // fallback: Nominatim street name, no move
+    try{const r=await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&addressdetails=1&lat=${c.lat}&lon=${c.lon}`)).json();
+      const a=r.address||{},road=a.road||a.pedestrian||a.footway||a.path||(r.category==='leisure'?r.name:'');
+      if(road){c.snapLabel=road;c.snapMsg=`Nearest named street or park: <b>${esc(road)}</b>. OpenStreetMap’s detailed data is busy, so the pin wasn’t moved onto it.`;}
+      else c.snapMsg='Couldn’t check public access (OpenStreetMap is busy). The pin shows the raw grid point.';
+    }catch(e2){c.snapMsg='Couldn’t check public access (OpenStreetMap is busy). The pin shows the raw grid point.';}
+    c.snapped=true;if(state.selected===c){renderDetail(c,false);updateCardName(c);}return;}
+  const P=p=>({x:(p.lon-c.lon)*Math.cos(c.lat*rad)*111320,y:(p.lat-c.lat)*110540});
+  let park=null,best=null;const nodes=new Map();
+  for(const w of j.elements){const g=w.geometry;if(!g)continue;const t=w.tags||{};
+    if(t.leisure){if(g.length>3&&inside(g.map(P),{x:0,y:0}))park=t.name||'a park';continue;}
+    for(let i=1;i<g.length;i++){const a=P(g[i-1]),b=P(g[i]),q2=segNear(a,b);if(!best||q2.d<best.d)best={...q2,name:t.name||'',hw:t.highway};}
+    if(t.name)for(const n of g){const k=n.lat.toFixed(6)+','+n.lon.toFixed(6);(nodes.get(k)||nodes.set(k,new Set()).get(k)).add(t.name);}}
+  const old={lat:c.lat,lon:c.lon};
+  if(park&&!best?.d||park&&best.d>25){c.snapMsg=`You can stand right here: the point is inside <b>${esc(park)}</b>.`;c.snapLabel=park;}
+  else if(best&&best.d<=120){
+    const nl={lat:c.lat+best.y/110540,lon:c.lon+best.x/(Math.cos(c.lat*rad)*111320)};
+    let inter=null,idist=Infinity;for(const[k,set]of nodes){if(set.size<2)continue;const[la,lo]=k.split(',').map(Number),d=dist(nl,{lat:la,lon:lo});if(d<idist){idist=d;inter=[...set];}}
+    const label=inter&&idist<70?inter.slice(0,2).join(' × '):(best.name||(best.hw==='footway'||best.hw==='path'?'Footpath':'Street'))+(park?` (by ${park})`:'');
+    if(best.d>8){const r=Engine.evalLatLon(nl.lat,nl.lon,LANDMARKS);if(r){Object.assign(c,{...r,lat:nl.lat,lon:nl.lon});annotate(c);rank();}}
+    c.snapLabel=label;
+    c.snapMsg=best.d>8?`Moved ${Math.round(best.d)} m to the nearest public ${best.hw==='footway'||best.hw==='path'?'path':'street'}, <b>${esc(label)}</b>, and re-measured from there.`:`You can stand right here, on <b>${esc(label)}</b>.`;
+  } else c.snapMsg='No public street or path within 120 m in OpenStreetMap, so this may be private land.';
+  c.snapped=true;
+  if(state.selected===c){renderDetail(c,false);renderList();renderMarkers();drawSelection(c);}
+}
+function segNear(a,b){const dx=b.x-a.x,dy=b.y-a.y,L2=dx*dx+dy*dy||1,t=clamp(-(a.x*dx+a.y*dy)/L2),x=a.x+t*dx,y=a.y+t*dy;return{x,y,d:Math.hypot(x,y)};}
+function inside(poly,p){let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.y>p.y)!==(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)c=!c;}return c;}
+function select(c,fly){
+  state.selected=c;renderDetail(c,true);writeHash();
+  if(fly){const pts=[[c.lat,c.lon]];for(let i=0;i<c.far.length;i+=6)pts.push(dest(c,i*360/c.far.length,Math.min(c.far[i],6000)));
+    map.flyToBounds(L.latLngBounds(pts).pad(.1),{maxZoom:15,duration:.8});}
+}
+let customN=0;
+function measureHere(lat,lon){
+  if(!state.cands.length){toast('Wait for the scan to finish first');return;}
+  const r=Engine.evalLatLon(lat,lon,LANDMARKS);
+  if(!r){toast('That spot is outside the area covered by the terrain data');return;}
+  const c=Object.assign(r,{id:'custom'+(++customN),custom:true});
+  annotate(c);let sw=0;for(const[k]of FACTORS)sw+=state.weights[k];scoreOne(c,sunBearing(state.sunEvent,state.date),sw);
+  select(c,false);
+}
+function closeDetail(){state.selected=null;$('#detailView').classList.add('hidden');$('#listView').classList.remove('hidden');drawSelection(null);renderList();writeHash();}
+
+/* =====================================================================
+   PIPELINE
+   ===================================================================== */
+let osmPromise=null;
+async function run(first){
+  const P=$('#progress'),bar=$('#pBar'),txt=$('#pText');
+  P.hidden=false;$('#results').hidden=true;$('#rescan').disabled=true;
+  const setP=(p,label)=>{bar.style.width=Math.round(p*100)+'%';txt.textContent=label;};
+  try{
+    if(first){
+      const r=await Engine.load((p,ph)=>setP(p*.7,`Downloading ${ph==='terrain'?'terrain':'satellite'} tiles… ${Math.round(p*100)}%`));
+      if(r.failed>r.total*.3) throw new Error('too many tiles failed');
+      if(r.failed) toast(`${r.failed} tiles failed to load; those areas are skipped`);
+      addOverlays();
+    }
+    setP(.72,'Scanning about 120,000 points for outlooks…');
+    computeKnown();
+    const pool1=await Engine.scan((p)=>setP(.72+p*.08,'Scanning about 120,000 points for outlooks…'));
+    const pool2=await Engine.landmarkScan(LANDMARKS,knownByLm,(p)=>setP(.8+p*.06,'Looking for unusual sight lines to landmarks…'));
+    const pool=Engine.mergePools(pool1,pool2);
+    const ev=await Engine.evaluate(pool,LANDMARKS,(p)=>setP(.86+p*.13,`Computing full viewsheds for ${pool.length} candidates…`));
+    state.cands=ev.map((c,i)=>Object.assign(c,{id:i}));
+    state.cands.forEach(annotate);
+    rank();
+    P.hidden=true;$('#results').hidden=false;$('#rescan').disabled=false;
+    renderList();renderMarkers();
+    const h=readHash();
+    if(h.c){const[la,lo]=h.c;const best=state.results.concat(state.cands).reduce((b,c)=>{const d=dist(c,{lat:la,lon:lo});return d<b.d?{d,c}:b;},{d:Infinity}).c;if(best)select(best,true);}
+  }catch(e){console.error(e);txt.innerHTML='Couldn’t download the open data right now. Check your connection, then <a href="#" onclick="location.reload()">reload</a>.';bar.style.width='0';}
+}
+function applyOSM(o){
+  state.places=o.places;state.stations=o.stations;
+  const vps=o.vps.map(([lat,lon,name])=>({lat,lon,name:name||'Mapped viewpoint',plat:0}));
+  state.known=FAMOUS.concat(vps.filter(v=>!FAMOUS.some(f=>dist(f,v)<120)));
+  renderKnown();
+  if(state.cands.length){computeKnown();state.cands.forEach(annotate);rank();renderList();renderMarkers();if(state.selected)renderDetail(state.selected,false);}
+}
+
+/* =====================================================================
+   CONTROLS
+   ===================================================================== */
+function buildWeights(){
+  $('#wgrid').innerHTML=FACTORS.map(([k,l])=>`<label for="w-${k}">${l}</label><input type="range" id="w-${k}" min="0" max="5" step="1" value="${state.weights[k]}" data-k="${k}"><output id="o-${k}">${state.weights[k]}</output>`).join('');
+  $('#wgrid').oninput=e=>{const k=e.target.dataset.k;if(!k)return;state.weights[k]=+e.target.value;$('#o-'+k).textContent=e.target.value;rerank();};
+}
+function rerank(){if(!state.cands.length)return;rank();renderList();renderMarkers();if(state.selected)renderDetail(state.selected,false);writeHash();}
+function setPreset(p){
+  state.preset=p;state.weights={...PRESETS[p].w};$('#presetHint').textContent=PRESETS[p].hint;
+  document.querySelectorAll('.preset').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.p===p)));
+  for(const[k]of FACTORS){const i=$('#w-'+k);if(i){i.value=state.weights[k];$('#o-'+k).textContent=state.weights[k];}}
+  if(state.selected)closeDetail();rerank();
+}
+function writeHash(){const p=new URLSearchParams({p:state.preset,d:state.date,ev:state.sunEvent});if(state.selected)p.set('c',state.selected.lat.toFixed(5)+','+state.selected.lon.toFixed(5));history.replaceState(null,'','#'+p);}
+function readHash(){const p=new URLSearchParams(location.hash.slice(1));const c=p.get('c')?.split(',').map(Number);return{p:p.get('p'),d:p.get('d'),ev:p.get('ev'),c:c&&c.length===2&&c.every(Number.isFinite)?c:null};}
+function init(){
+  const h=readHash();
+  if(PRESETS[h.p]){state.preset=h.p;state.weights={...PRESETS[h.p].w};}
+  if(/^\d{4}-\d{2}-\d{2}$/.test(h.d||''))state.date=h.d;
+  if(h.ev==='sunrise')state.sunEvent='sunrise';
+  buildWeights();
+  $('#presetHint').textContent=PRESETS[state.preset].hint;
+  document.querySelectorAll('.preset').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.p===state.preset));b.onclick=()=>setPreset(b.dataset.p);});
+  const di=$('#dateIn');di.value=state.date;di.onchange=()=>{if(di.value){state.date=di.value;rerank();}};
+  document.querySelectorAll('.seg button').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.ev===state.sunEvent));b.onclick=()=>{state.sunEvent=b.dataset.ev;document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));rerank();};});
+  document.querySelectorAll('.chip[data-f]').forEach(c=>c.onclick=()=>{const k=c.dataset.f;state.filters[k]=!state.filters[k];c.setAttribute('aria-pressed',String(state.filters[k]));rerank();});
+  $('#clutter').oninput=e=>{$('#clutterO').textContent=e.target.value+' m';};
+  $('#rescan').onclick=async()=>{const v=+$('#clutter').value;Engine.setClutter(v,Math.min(v,3));if(state.selected)closeDetail();await run(false);};
+  $('#cards').onclick=e=>{const b=e.target.closest('.card');if(b)select(state.cands[+b.dataset.i],true);};
+  $('#aboutBtn').onclick=()=>$('#about').showModal();
+  if(!window.L){$('#map').innerHTML='<p style="padding:20px;color:#99a2b9">The map library failed to load. Reload to try again.</p>';return;}
+  initMap();renderKnown();
+  map.on('click',e=>measureHere(e.latlng.lat,e.latlng.lng));
+  osmPromise=loadOSM().then(applyOSM).catch(e=>{console.warn('OSM',e);toast('OpenStreetMap is busy. Retrying for place names, stations and mapped viewpoints…');
+    setTimeout(()=>loadOSM().then(applyOSM).catch(()=>toast('OpenStreetMap is still busy, so this run only knows the famous viewpoints')),25000);});
+  run(true);
+}
+document.addEventListener('DOMContentLoaded',init);
+</script>
+</body>
+</html>
